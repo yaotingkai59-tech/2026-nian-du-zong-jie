@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><title>我的这一年 · 2026</title>
+<style>body{margin:0;background:#faf6eb;color:#234439;text-align:center;font:16px system-ui}main{padding:27vh 20px 0}small{color:#ad452b;letter-spacing:.2em}h1{font:700 42px KaiTi,serif}p{line-height:1.8}iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:#faf6eb}</style>
+<main><small>2026　/　生活手记</small><h1>我的这一年</h1><p id="msg">请使用朋友发来的完整链接打开。</p></main>
+<script>
+(async()=>{
+const msg=document.querySelector('#msg'),token=location.hash.slice(1);
+if(!/^[A-Za-z0-9_-]{43}$/.test(token))return;
+if(!window.crypto?.subtle){msg.textContent='请在系统浏览器中打开完整链接。';return}
+let done=0;
+try{
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+ let next=0;const sizes=[524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,124856],buf=new Uint8Array(sizes.reduce((a,b)=>a+b,0));
+ msg.textContent='正在翻开日记…';
+ async function load(){
+ while(next<sizes.length){
+ const i=next++;
+ for(let tries=0;tries<3;tries++){
+ try{
+ const res=await fetch('p'+i+'.bin',{referrerPolicy:'no-referrer'});
+ if(!res.ok)throw Error();
+ const chunk=new Uint8Array(await res.arrayBuffer());
+ if(chunk.length!==sizes[i])throw Error();
+ buf.set(chunk,i*sizes[0]);break
+ }catch(e){if(tries===2)throw e}
+ }
+ msg.textContent='正在翻开日记　'+Math.round(++done/sizes.length*100)+'%';
+ }}
+ await Promise.all(Array.from({length:4},load));
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.subarray(12));
+ const frame=document.createElement('iframe');frame.title='我的这一年';frame.src=URL.createObjectURL(new Blob([plain],{type:'text/html;charset=utf-8'}));
+ document.body.replaceChildren(frame)
+}catch(e){msg.textContent=done===30?'无法解锁，请检查分享链接是否完整。':'加载失败，请检查网络后刷新重试。'}
+})();
+</script></html>
+
