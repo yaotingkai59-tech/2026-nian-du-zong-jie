@@ -6,27 +6,45 @@
 const msg=document.querySelector('#msg'),token=location.hash.slice(1);
 if(!/^[A-Za-z0-9_-]{43}$/.test(token))return;
 if(!window.crypto?.subtle){msg.textContent='请在系统浏览器中打开完整链接。';return}
-let done=0;
+
 try{
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
- let next=0;const sizes=[524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,524288,124856],buf=new Uint8Array(sizes.reduce((a,b)=>a+b,0));
- msg.textContent='正在翻开日记…';
- async function load(){
- while(next<sizes.length){
- const i=next++;
- for(let tries=0;tries<3;tries++){
- try{
- const res=await fetch('p'+i+'.bin',{referrerPolicy:'no-referrer'});
- if(!res.ok)throw Error();
- const chunk=new Uint8Array(await res.arrayBuffer());
- if(chunk.length!==sizes[i])throw Error();
- buf.set(chunk,i*sizes[0]);break
- }catch(e){if(tries===2)throw e}
- }
- msg.textContent='正在翻开日记　'+Math.round(++done/sizes.length*100)+'%';
- }}
- await Promise.all(Array.from({length:4},load));
- const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.subarray(12));
+ (function installLoader(secret, version) {
+  const pending = new Map();
+  const pool = [];
+  let running = 0;
+  async function request(id) {
+    if (running >= 4) await new Promise(resolve => pool.push(resolve));
+    else running++;
+    try {
+      const name = version + '/' + id + '.bin';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 18000);
+          try {
+            const response = await fetch(name, {signal: controller.signal, referrerPolicy:'no-referrer', credentials:'omit', redirect:'error'});
+            if (!response.ok) throw Error();
+            const data = new Uint8Array(await response.arrayBuffer());
+            return await crypto.subtle.decrypt({name:'AES-GCM', iv:data.subarray(0,12), additionalData:new TextEncoder().encode(name)}, secret, data.subarray(12));
+          } finally { clearTimeout(timer); }
+        } catch (error) {
+          if (error.name === 'OperationError' || attempt === 2) throw error;
+          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+        }
+      }
+    } finally {
+      if (pool.length) pool.shift()();
+      else running--;
+    }
+  }
+  window.albumAsset = id => {
+    if (!/^(?:page|thumb-\d+|photo-\d+)$/.test(id)) throw Error();
+    if (!pending.has(id)) pending.set(id, request(id).finally(() => pending.delete(id)));
+    return pending.get(id);
+  };
+})(key,"assets-3d60e3654a133033");
+ const plain=await window.albumAsset("page");
  const frame=document.createElement('iframe');frame.title='我的这一年';
  frame.style.visibility = 'hidden';
  const showFailure = () => {
@@ -56,7 +74,7 @@ try{
  frame.addEventListener('load', reveal);
  frame.srcdoc = new TextDecoder().decode(plain).replace(/<head>/i, '<head><base href="about:srcdoc">');
  document.body.append(frame);
-}catch(e){msg.textContent=done===30?'无法解锁，请检查分享链接是否完整。':'加载失败，请检查网络后刷新重试。'}
+}catch(e){msg.textContent=e.name==="OperationError"?'无法解锁，请检查分享链接是否完整。':'加载失败，请检查网络后刷新重试。'}
 })();
 </script></html>
 
