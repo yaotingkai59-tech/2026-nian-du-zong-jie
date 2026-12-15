@@ -2,8 +2,75 @@
 <style>body{margin:0;background:#faf6eb;color:#234439;text-align:center;font:16px system-ui}main{padding:27vh 20px 0}small{color:#ad452b;letter-spacing:.2em}h1{font:700 42px KaiTi,serif}p{line-height:1.8}iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:#faf6eb}</style>
 <main><small>2026　/　生活手记</small><h1>我的这一年</h1><p id="msg">请使用朋友发来的完整链接打开。</p></main>
 <script>
-(async()=>{
-const msg=document.querySelector('#msg'),token=location.hash.slice(1);
+(function recover(unlock) {
+  const panel = document.querySelector('main');
+  const message = panel.querySelector('p');
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:18px auto;max-width: min(82vw,360px);font:15px/1.6 system-ui';
+  const field = document.createElement('input');
+  field.type = 'password';
+  field.autocomplete = 'off';
+  field.spellcheck = false;
+  field.placeholder = '\u5728\u8fd9\u91cc\u7c98\u8d34\u5b8c\u6574\u5206\u4eab\u94fe\u63a5';
+  field.setAttribute('aria-label', field.placeholder);
+  field.style.cssText = 'box-sizing:border-box;width:100%;font-size:16px;padding:12px;border:1px solid #a4b2a8;border-radius:8px;background:#fffefa;color:#214936';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = '\u6253\u5f00\u76f8\u518c';
+  button.style.cssText = 'margin:12px 0;padding:12px 24px;border:0;border-radius:8px;background:#214936;color:white;font-size:16px';
+  const note = document.createElement('div');
+  note.textContent = '\u94fe\u63a5\u53ea\u5728\u672c\u673a\u89e3\u6790\uff0c\u4e0d\u4f1a\u4e0a\u4f20\u3002';
+  box.append(field, button, note);
+  box.hidden = true;
+  panel.append(box);
+  message.setAttribute('role','status');
+  const clean = value => value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/gu, '');
+  const valid = value => /^[A-Za-z0-9_-]{43}$/.test(value);
+  let busy = false;
+  let previous;
+  async function attempt(token) {
+    if (busy || !panel.isConnected) return;
+    if (!valid(token)) {
+      box.hidden = false;
+      message.textContent = '\u6ca1\u6709\u8bfb\u5230\u5b8c\u6574\u94fe\u63a5\uff0c\u8bf7\u590d\u5236\u539f\u6d88\u606f\u4e2d\u7684\u94fe\u63a5\u3002';
+      return;
+    }
+    busy = true;
+    box.hidden = true;
+    message.textContent = '\u6b63\u5728\u6253\u5f00\u76f8\u518c\u2026';
+    await unlock(token);
+    if (document.querySelector('iframe')) {
+      window.removeEventListener('hashchange', check);
+      window.removeEventListener('pageshow', check);
+      return;
+    }
+    busy = false;
+    box.hidden = false;
+    check();
+  }
+  function check() {
+    if (busy || previous === location.hash) return;
+    previous = location.hash;
+    let token = location.hash.slice(1);
+    try { token = decodeURIComponent(token); } catch { token = ''; }
+    attempt(clean(token));
+  }
+  function submit() {
+    const value = clean(field.value);
+    field.value = '';
+    try {
+      const url = new URL(value);
+      if (url.origin !== location.origin || url.pathname !== location.pathname || url.username || url.password || url.search) throw Error();
+      attempt(clean(decodeURIComponent(url.hash.slice(1))));
+    } catch { attempt(''); }
+  }
+  button.onclick = submit;
+  field.onkeydown = event => { if (event.key === 'Enter') submit(); };
+  window.addEventListener('hashchange', check);
+  window.addEventListener('pageshow', check);
+  check();
+})(async token=>{
+const msg=document.querySelector('#msg');
 if(!/^[A-Za-z0-9_-]{43}$/.test(token))return;
 if(!window.crypto?.subtle){msg.textContent='请在系统浏览器中打开完整链接。';return}
 
@@ -75,6 +142,6 @@ try{
  frame.srcdoc = new TextDecoder().decode(plain).replace(/<head>/i, '<head><base href="about:srcdoc">');
  document.body.append(frame);
 }catch(e){msg.textContent=e.name==="OperationError"?'无法解锁，请检查分享链接是否完整。':'加载失败，请检查网络后刷新重试。'}
-})();
+});
 </script></html>
 
