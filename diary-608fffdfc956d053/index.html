@@ -27,8 +27,35 @@ try{
  }}
  await Promise.all(Array.from({length:4},load));
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.subarray(12));
- const frame=document.createElement('iframe');frame.title='我的这一年';frame.src=URL.createObjectURL(new Blob([plain],{type:'text/html;charset=utf-8'}));
- document.body.replaceChildren(frame)
+ const frame=document.createElement('iframe');frame.title='我的这一年';
+ frame.style.visibility = 'hidden';
+ const showFailure = () => {
+   frame.remove();
+   const notice = document.createElement('p');
+   notice.textContent = '\u76f8\u518c\u672a\u80fd\u663e\u793a\uff0c\u8bf7\u7528\u7cfb\u7edf\u6d4f\u89c8\u5668\u91cd\u65b0\u6253\u5f00\u5b8c\u6574\u94fe\u63a5\u3002';
+   const retry = document.createElement('button');
+   retry.textContent = '\u91cd\u8bd5';
+   retry.onclick = () => location.reload();
+   const panel = document.createElement('main');
+   panel.append(notice, retry);
+   document.body.replaceChildren(panel);
+ };
+ const reveal = () => {
+   const album = frame.contentDocument;
+   if (!album?.querySelector('section') || !album.body.offsetHeight) return false;
+   clearTimeout(timeout);
+   frame.style.visibility = 'visible';
+   for (const child of [...document.body.children]) {
+     if (child !== frame) child.remove();
+   }
+   return true;
+ };
+ const timeout = setTimeout(() => {
+   if (!reveal()) showFailure();
+ }, 20000);
+ frame.addEventListener('load', reveal);
+ frame.srcdoc = new TextDecoder().decode(plain).replace(/<head>/i, '<head><base href="about:srcdoc">');
+ document.body.append(frame);
 }catch(e){msg.textContent=done===30?'无法解锁，请检查分享链接是否完整。':'加载失败，请检查网络后刷新重试。'}
 })();
 </script></html>
